@@ -27,74 +27,98 @@ var lastEyesColor = readData(eyesJSON);
 const HOST = '127.0.0.1'; // or the server IP
 const PORT = 16834;
 
+let client = new net.Socket();
+let isLiveSplitConnected = false;
+let pendingResolver = null;
+let previousSplitName = '';
 
-
-const client = net.createConnection({ host: HOST, port: PORT }, () => {
-    console.log(`Connected to ${HOST}:${PORT}`);
-
-    // Connected event
-    client.on('connected', () => {
-        console.log('Connected!');
+// Setup TCP Client Event Handlers
+function setupClient() {
+    client.on('connect', () => {
+        console.log(`Connected to LiveSplit at ${HOST}:${PORT}`);
+        isLiveSplitConnected = true;
     });
 
+
+    client.on('data', (data) => {
+        const response = data.toString().trim();
+        if (pendingResolver) {
+            pendingResolver(response);
+            pendingResolver = null;
+        } else {
+            console.log('Server says (unsolicited):', response);
+        }
+    });
     // Disconnected event
-    client.on('disconnected', () => {
-        console.log('Disconnected!');
-    });
+    client.on('close', () => {
+        if (isLiveSplitConnected) {
+            console.log('Disconnected from LiveSplit.');
+            isLiveSplitConnected = false;
+        }
+        // Try to reconnect after 5 seconds
+        setTimeout(connectLiveSplit, 5000);
 
+    });
     // Error event
     client.on('error', (err) => {
-        console.log(err);
-    });
-
-    // Some async sleep sugar for this example. Does this get used even?
-    const sleep = (time) => {
-        return new Promise((r) => {
-            setTimeout(() => r(), time);
-        });
-    };
-
-    let previousSplitName = '';
-
-    // Function to check split name every 1000ms
-    setInterval(async () => {
-        try {
-            // Get current split name and phase (running?)
-            const currentSplitName = await sendCommand('getcurrentsplitname');
-            const currentTimerPhase = await sendCommand('getcurrenttimerphase');
-
-            // Check if split name has changed
-            if (currentSplitName !== previousSplitName) {
-                //See if timer is running. If so do stuff.
-                if (currentTimerPhase == "Running") {
-                    // Display split name and delta
-                    var delta = await sendCommand('getdelta');
-                    console.info(`Split Name: ${currentSplitName}, Delta: ${delta}`);
-                    // Update previous split name
-                    previousSplitName = currentSplitName;
-
-                    //Save Delta, split number and BPT for gold, then give signals to lamp.
-                    var info = await sendCommand('getdelta');
-                    info = removeZeroes(info);          //This transforms info to a more usable format, in the pipe-timeline.
-                    splitIndex = await sendCommand('getsplitindex');
-                    currentBPT = await sendCommand('getbestpossibletime');
-                    currentBPT = removeZeroes(currentBPT);
-                    livesplitSignaler(paceChecker(info, prevTime));
-
-                    //Save time for new comparison and ends loop
-                    prevTime = info;
-                    console.log('---------------------------------------------------------');
-                } else {
-                    // If timer is not running, reset last time to 0.
-                    prevTime = "-0.00"
-                }
-            }
-        } catch (error) {
-            console.error('Livesplit block Error:', error);
+        isLiveSplitConnected = false;
+        // Suppress repetitive connection refused logs to keep console clean
+        if (err.code !== 'ECONNREFUSED') {
+            console.log('LiveSplit error:', err.message);
         }
-    }, 2000);
+    });
+}
+function connectLiveSplit() {
+    if (!isLiveSplitConnected) {
+        client.connect(PORT, HOST);
+    }
+}
+// Initialize client handlers and start trying to connect
+setupClient();
+connectLiveSplit();
 
-});
+
+// Function to check split name every 2000ms (only runs if connected)
+setInterval(async () => {
+    if (!isLiveSplitConnected) return;
+
+
+    try {
+        const currentSplitName = await sendCommand('getcurrentsplitname');
+        const currentTimerPhase = await sendCommand('getcurrenttimerphase');
+
+
+        // Check if split name has changed
+        if (currentSplitName !== previousSplitName) {
+            //See if timer is running. If so do stuff.
+            if (currentTimerPhase == "Running") {
+                // Display split name and delta
+                var delta = await sendCommand('getdelta');
+                console.info(`Split Name: ${currentSplitName}, Delta: ${delta}`);
+                // Update previous split name
+                previousSplitName = currentSplitName;
+
+                //Save Delta, split number and BPT for gold, then give signals to lamp.
+                var info = await sendCommand('getdelta');
+                info = removeZeroes(info);
+                splitIndex = await sendCommand('getsplitindex');
+                currentBPT = await sendCommand('getbestpossibletime');
+                currentBPT = removeZeroes(currentBPT);
+                livesplitSignaler(paceChecker(info, prevTime));
+
+
+                //Save time for new comparison and ends loop
+                prevTime = info;
+                console.log('---------------------------------------------------------');
+            } else {
+                // If timer is not running, reset last time to 0.
+                prevTime = "-0.00";
+            }
+        }
+    } catch (error) {
+        console.error('Livesplit block Error:', error.message);
+    }
+}, 2000);
 
 //Function for sending the API calls to the squid.
 function sendPost(input, segment) {
@@ -134,7 +158,7 @@ async function startBot() {
         //List of Comfy rewards: https://github.com/instafluff/ComfyJS
         ComfyJS.onReward = (user, reward, cost, message, extra) => { //https://github.com/instafluff/ComfyJS?tab=readme-ov-file
             if (reward === "Squid eyes color") {
-                switch (message) {
+                switch (message.toLowerCase()) {
                     case "white":
                         colorChoice = colors.whiteEyes;
                         break;
@@ -155,7 +179,7 @@ async function startBot() {
                 lastEyesColor = colorChoice;
             }
             if (reward === "Squid color") {
-                switch (message) {
+                switch (message.toLowerCase()) {
                     case "red":
                         colorChoice = colors.redBody;
                         break;
@@ -377,11 +401,14 @@ function isGold() {
         return false;
     }
 }
-let pendingResolver = null;
 
 // This command requests data from Livesplit TCP server. https://github.com/LiveSplit/LiveSplit
 function sendCommand(cmd) {
     return new Promise((resolve, reject) => {
+        if (!isLiveSplitConnected) {
+            return reject(new Error('LiveSplit not connected'));
+        }
+
         if (pendingResolver) {
             return reject(new Error('Another command is still pending!'));
         }
@@ -389,17 +416,6 @@ function sendCommand(cmd) {
         client.write(cmd + '\n');
     });
 }
-
-//This receives data, keep this on to only have 1 "collector".
-client.on('data', (data) => {
-    const response = data.toString().trim();
-    if (pendingResolver) {
-        pendingResolver(response);
-        pendingResolver = null;
-    } else {
-        console.log('Server says (unsolicited):', response);
-    }
-});
 
 //Because the TCP server gives different times than the pipeserver, massaging it down.
 //Looks all super convoluted, but beats rewriting logic
