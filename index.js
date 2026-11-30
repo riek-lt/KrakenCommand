@@ -4,7 +4,7 @@
 
 const net = require('net');
 const request = require('request');
-const colors = require('./colors/colors');
+const colorsSquid = require('./colors/colors');
 const fs = require('fs');
 require('dotenv').config();
 
@@ -121,7 +121,7 @@ setInterval(async () => {
 }, 2000);
 
 //Function for sending the API calls to the squid.
-function sendPost(input, segment) {
+function sendPostSquid(input, segment) {
     request.post({
         url: "http://192.168.2.31/json/state",
         headers: {
@@ -131,9 +131,9 @@ function sendPost(input, segment) {
         body: input
     }, (error, response, body) => {
         if (error) {
-            console.error('sendPost Error:', error);
+            console.error('sendPostSquid Error:', error);
         } else if (response.statusCode !== 200) {
-            console.error('Sendpost not 200 Error:', body);
+            console.error('sendPostSquid not 200 Error:', body);
         } else {
             switch (segment) {
                 //If second arg is body or eyes, save that string to files to remember what was last.
@@ -160,55 +160,55 @@ async function startBot() {
             if (reward === "Squid eyes color") {
                 switch (message.toLowerCase()) {
                     case "white":
-                        colorChoice = colors.whiteEyes;
+                        colorChoice = colorsSquid.whiteEyes;
                         break;
                     case "green":
-                        colorChoice = colors.greenEyes;
+                        colorChoice = colorsSquid.greenEyes;
                         break;
                     case "off":
-                        colorChoice = colors.blackEyes;
+                        colorChoice = colorsSquid.blackEyes;
                         break;
                     case "red":
-                        colorChoice = colors.redEyes;
+                        colorChoice = colorsSquid.redEyes;
                         break;
                     case "magenta":
-                        colorChoice = colors.magentaEyes;
+                        colorChoice = colorsSquid.magentaEyes;
                         break;
                 }
-                sendPost(colorChoice, 'eyes');
+                sendPostSquid(colorChoice, 'eyes');
                 lastEyesColor = colorChoice;
             }
             if (reward === "Squid color") {
                 switch (message.toLowerCase()) {
                     case "red":
-                        colorChoice = colors.redBody;
+                        colorChoice = colorsSquid.redBody;
                         break;
                     case "blue":
-                        colorChoice = colors.blueBody;
+                        colorChoice = colorsSquid.blueBody;
                         break;
                     case "green":
-                        colorChoice = colors.greenBody;
+                        colorChoice = colorsSquid.greenBody;
                         break;
                     case "white":
-                        colorChoice = colors.whiteBody;
+                        colorChoice = colorsSquid.whiteBody;
                         break;
                     case "yellow":
-                        colorChoice = colors.yellowBody;
+                        colorChoice = colorsSquid.yellowBody;
                         break;
                     case "orange":
-                        colorChoice = colors.orangeBody;
+                        colorChoice = colorsSquid.orangeBody;
                         break;
                     case "magenta":
-                        colorChoice = colors.magentaBody;
+                        colorChoice = colorsSquid.magentaBody;
                         break;
                     case "off":
-                        colorChoice = colors.blackBody;
+                        colorChoice = colorsSquid.blackBody;
                         break;
                     case "cyan":
-                        colorChoice = colors.cyanBody;
+                        colorChoice = colorsSquid.cyanBody;
                         break;
                 }
-                sendPost(colorChoice, 'body');
+                sendPostSquid(colorChoice, 'body');
                 lastBodyColor = colorChoice;
             }
         }
@@ -217,19 +217,19 @@ async function startBot() {
         ComfyJS.onChat = (user, message, flags, self, extra) => {
             if (user === "Riekelt") {
                 if (message === "party mode") {
-                    sendPost(colors.partyMode, 'none');
+                    sendPostSquid(colorsSquid.partyMode, 'none');
                     setTimeout(function () {
-                        sendPost(lastBodyColor, 'body');
-                        sendPost(lastEyesColor, 'eyes');
+                        sendPostSquid(lastBodyColor, 'body');
+                        sendPostSquid(lastEyesColor, 'eyes');
                     }, 5000);
                 } else if (message === "full red") {
-                    sendPost(colors.redBody, 'body');
-                    sendPost(colors.redEyes, 'eyes');
+                    sendPostSquid(colorsSquid.redBody, 'body');
+                    sendPostSquid(colorsSquid.redEyes, 'eyes');
                 } else if (message === "icy mode") {
-                    sendPost(colors.icyroll, 'none');
+                    sendPostSquid(colorsSquid.icyroll, 'none');
                     setTimeout(function () {
-                        sendPost(lastBodyColor, 'body');
-                        sendPost(lastEyesColor, 'eyes');
+                        sendPostSquid(lastBodyColor, 'body');
+                        sendPostSquid(lastEyesColor, 'eyes');
                     }, 5000);
                 }
             } else { }
@@ -239,20 +239,20 @@ async function startBot() {
         // //"none" means I'm not saving to eyes/body. Could be any word like banana
         ComfyJS.onSub = (user, message, subTierInfo, extra) => {
             console.log(user + ' subbed for months ' + subTierInfo + ' + ' + extra);
-            sendPost(colFors.partyMode, 'none');
+            sendPostSquid(colFors.partyMode, 'none');
             setTimeout(function () {
-                sendPost(lastBodyColor, 'body');
-                sendPost(lastEyesColor, 'eyes');
+                sendPostSquid(lastBodyColor, 'body');
+                sendPostSquid(lastEyesColor, 'eyes');
 
             }, 10000);
         }
 
         // //Raids enable party mode for 10 seconds, then reverts
         ComfyJS.onRaid = (user, viewers, extra) => {
-            sendPost(colors.partyMode, 'none');
+            sendPostSquid(colorsSquid.partyMode, 'none');
             setTimeout(function () {
-                sendPost(lastBodyColor, 'body');
-                sendPost(lastEyesColor, 'eyes');
+                sendPostSquid(lastBodyColor, 'body');
+                sendPostSquid(lastEyesColor, 'eyes');
             }, 10000);
         }
 
@@ -273,20 +273,20 @@ function livesplitSignaler(signal) {
     if (isGold()) {
         //Unsure why this check is here.
         if (splitIndex > 0) {
-            sendPost(colors.liveGold, "none")
+            sendPostSquid(colorsSquid.liveGold, "none")
             console.log("SENT GOLD")
         }
     } else {
         if (signal == "red") {
-            sendPost(colors.liveRed, "none")
+            sendPostSquid(colorsSquid.liveRed, "none")
         } else if (signal == "green") {
-            sendPost(colors.liveGreen, "none")
+            sendPostSquid(colorsSquid.liveGreen, "none")
         }
     }
     setTimeout(function () {
         //After 5 seconds, return body. Since livesquid only affects the body, only this needs to be reset.
-        sendPost(lastBodyColor, 'none');
-        sendPost(lastEyesColor, 'none');
+        sendPostSquid(lastBodyColor, 'none');
+        sendPostSquid(lastEyesColor, 'none');
     }, 5000);
 }
 
