@@ -5,6 +5,8 @@
 const net = require('net');
 const request = require('request');
 const colorsSquid = require('./colors/colors');
+const { nanocolors } = require('./colors/nanocolors');
+const { sendPostLeaf } = require('./leaf');
 const fs = require('fs');
 require('dotenv').config();
 
@@ -31,6 +33,7 @@ let client = new net.Socket();
 let isLiveSplitConnected = false;
 let pendingResolver = null;
 let previousSplitName = '';
+let celebratedThisRun = false;
 
 // Setup TCP Client Event Handlers
 function setupClient() {
@@ -92,6 +95,7 @@ setInterval(async () => {
         if (currentSplitName !== previousSplitName) {
             //See if timer is running. If so do stuff.
             if (currentTimerPhase == "Running") {
+                celebratedThisRun = false;
                 // Display split name and delta
                 var delta = await sendCommand('getdelta');
                 console.info(`Split Name: ${currentSplitName}, Delta: ${delta}`);
@@ -110,8 +114,30 @@ setInterval(async () => {
                 //Save time for new comparison and ends loop
                 prevTime = info;
                 console.log('---------------------------------------------------------');
+            } else if (currentTimerPhase === "Ended" && !celebratedThisRun) {
+                celebratedThisRun = true;
+
+                const finalDelta = await sendCommand("getdelta");
+                const finalTime = await sendCommand("getfinaltime");
+                // If there's no previous PB ("-") or final delta is negative, it's a PB!
+                const isNewPB =
+                    finalTime !== "-" &&
+                    (finalDelta === "-" || finalDelta.trim().startsWith("-"));
+
+                if (isNewPB) {
+                    console.log(`NEW PB! Final time: ${finalTime} (delta: ${finalDelta})`);
+                    sendPostLeaf(nanocolors.subAlert);
+                    sendPostSquid(colorsSquid.liveGold, "none");
+                    setTimeout(function () {
+                        //After 20 seconds, return body. Since livesquid only affects the body, only this needs to be reset.
+                        sendPostSquid(lastBodyColor, 'none');
+                        sendPostSquid(lastEyesColor, 'none');
+                        sendPostLeaf(nanocolors.off);
+                    }, 20000);
+                }
             } else {
                 // If timer is not running, reset last time to 0.
+                celebratedThisRun = false;
                 prevTime = "-0.00";
             }
         }
@@ -149,7 +175,6 @@ function sendPostSquid(input, segment) {
         }
     });
 }
-
 
 async function startBot() {
     try {
@@ -231,6 +256,13 @@ async function startBot() {
                         sendPostSquid(lastBodyColor, 'body');
                         sendPostSquid(lastEyesColor, 'eyes');
                     }, 5000);
+                } else if (message === "test gold") {
+                    sendPostLeaf(nanocolors.gold);
+                    setTimeout(function () {
+                        sendPostLeaf(nanocolors.off);
+                    }, 5000);
+                } else if (message === "gta colours") {
+                    sendPostLeaf(nanocolors.GTA);
                 }
             } else { }
         }
@@ -239,10 +271,12 @@ async function startBot() {
         // //"none" means I'm not saving to eyes/body. Could be any word like banana
         ComfyJS.onSub = (user, message, subTierInfo, extra) => {
             console.log(user + ' subbed for months ' + subTierInfo + ' + ' + extra);
-            sendPostSquid(colFors.partyMode, 'none');
+            sendPostSquid(colorsSquid.partyMode, 'none');
+            sendPostLeaf(nanocolors.subAlert);
             setTimeout(function () {
                 sendPostSquid(lastBodyColor, 'body');
                 sendPostSquid(lastEyesColor, 'eyes');
+                sendPostLeaf(nanocolors.off);
 
             }, 10000);
         }
@@ -250,9 +284,11 @@ async function startBot() {
         // //Raids enable party mode for 10 seconds, then reverts
         ComfyJS.onRaid = (user, viewers, extra) => {
             sendPostSquid(colorsSquid.partyMode, 'none');
+            sendPostLeaf(nanocolors.subAlert);
             setTimeout(function () {
                 sendPostSquid(lastBodyColor, 'body');
                 sendPostSquid(lastEyesColor, 'eyes');
+                sendPostLeaf(nanocolors.off);
             }, 10000);
         }
 
@@ -274,19 +310,23 @@ function livesplitSignaler(signal) {
         //Unsure why this check is here.
         if (splitIndex > 0) {
             sendPostSquid(colorsSquid.liveGold, "none")
+            sendPostLeaf(nanocolors.gold);
             console.log("SENT GOLD")
         }
     } else {
         if (signal == "red") {
             sendPostSquid(colorsSquid.liveRed, "none")
+            sendPostLeaf(nanocolors.red);
         } else if (signal == "green") {
             sendPostSquid(colorsSquid.liveGreen, "none")
+            sendPostLeaf(nanocolors.green);
         }
     }
     setTimeout(function () {
         //After 5 seconds, return body. Since livesquid only affects the body, only this needs to be reset.
         sendPostSquid(lastBodyColor, 'none');
         sendPostSquid(lastEyesColor, 'none');
+        sendPostLeaf(nanocolors.off);
     }, 5000);
 }
 
