@@ -1,4 +1,4 @@
-export async function sendPostLeaf({ hue, sat, brightness = 100, on = true, effect }) {
+async function sendPostLeaf({ hue, sat, brightness = 100, on = true, effect }) {
   const ip = process.env.NANOLEAFIP;
   const token = process.env.NANOLEAFAUTH;
 
@@ -42,3 +42,5 @@ export async function sendPostLeaf({ hue, sat, brightness = 100, on = true, effe
     throw new Error(`Nanoleaf API error (${response.status}): ${text}`);
   }
 }
+
+module.exports = { sendPostLeaf };

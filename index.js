@@ -257,7 +257,8 @@ async function startBot() {
                         sendPostSquid(lastEyesColor, 'eyes');
                     }, 5000);
                 } else if (message === "test gold") {
-                    sendPostLeaf(nanocolors.gold);
+                    sendPostLeaf(nanocolors.green);
+                    ComfyJS.Say( "replying to !test" );
                     setTimeout(function () {
                         sendPostLeaf(nanocolors.off);
                     }, 5000);
@@ -280,6 +281,32 @@ async function startBot() {
 
             }, 10000);
         }
+
+        ComfyJS.onResub = (user, message, streamMonths, cumulativeMonths, subTierInfo, extra) => {
+            console.log(user + ' REsubbed for months ' + subTierInfo + ' + ' + extra);
+            sendPostSquid(colorsSquid.partyMode, 'none');
+            sendPostLeaf(nanocolors.subAlert);
+            setTimeout(function () {
+                sendPostSquid(lastBodyColor, 'body');
+                sendPostSquid(lastEyesColor, 'eyes');
+                sendPostLeaf(nanocolors.off);
+
+            }, 10000);
+        }
+
+        ComfyJS.onSubGift = (gifterUser, streakMonths, recipientUser, senderCount, subTierInfo, extra) => {
+            console.log(gifteruser + " gifted " + recipientUser + " a giftsub " + subTierInfo);
+            sendPostSquid(colorsSquid.partyMode, 'none');
+            sendPostLeaf(nanocolors.subAlert);
+            setTimeout(function () {
+                sendPostSquid(lastBodyColor, 'body');
+                sendPostSquid(lastEyesColor, 'eyes');
+                sendPostLeaf(nanocolors.off);
+
+            }, 10000);
+        }
+
+
 
         // //Raids enable party mode for 10 seconds, then reverts
         ComfyJS.onRaid = (user, viewers, extra) => {
